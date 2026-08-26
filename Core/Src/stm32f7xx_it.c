@@ -60,7 +60,10 @@ extern DMA2D_HandleTypeDef hdma2d;
 extern DMA_HandleTypeDef hdma_sai1_a;
 extern DMA_HandleTypeDef hdma_sdmmc1_rx;
 extern DMA_HandleTypeDef hdma_sdmmc1_tx;
+extern DMA_HandleTypeDef hdma_i2c2_rx;
+extern DMA_HandleTypeDef hdma_i2c2_tx;
 extern SD_HandleTypeDef hsd1;
+extern I2C_HandleTypeDef hi2c2;
 extern TIM_HandleTypeDef htim14;
 
 /* USER CODE BEGIN EV */
@@ -248,6 +251,38 @@ void DMA2D_IRQHandler(void)
   extern void lv_draw_dma2d_transfer_complete_interrupt_handler(void);
 	lv_draw_dma2d_transfer_complete_interrupt_handler();
   /* USER CODE END DMA2D_IRQn 1 */
+}
+
+/**
+  * @brief This function handles DMA1 stream3 global interrupt (I2C2 RX).
+  */
+void DMA1_Stream3_IRQHandler(void)
+{
+  HAL_DMA_IRQHandler(&hdma_i2c2_rx);
+}
+
+/**
+  * @brief This function handles DMA1 stream7 global interrupt (I2C2 TX).
+  */
+void DMA1_Stream7_IRQHandler(void)
+{
+  HAL_DMA_IRQHandler(&hdma_i2c2_tx);
+}
+
+/**
+  * @brief This function handles I2C2 event interrupt.
+  */
+void I2C2_EV_IRQHandler(void)
+{
+  HAL_I2C_EV_IRQHandler(&hi2c2);
+}
+
+/**
+  * @brief This function handles I2C2 error interrupt.
+  */
+void I2C2_ER_IRQHandler(void)
+{
+  HAL_I2C_ER_IRQHandler(&hi2c2);
 }
 
 /* USER CODE BEGIN 1 */

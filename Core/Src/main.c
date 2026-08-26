@@ -33,6 +33,7 @@
 #include "bsp_lvgl_os_port.h"
 #include "fatfs.h"
 #include "gt9147.h"
+#include "thermal_app.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -55,6 +56,8 @@
 DMA2D_HandleTypeDef hdma2d;
 
 I2C_HandleTypeDef hi2c2;
+DMA_HandleTypeDef hdma_i2c2_rx;
+DMA_HandleTypeDef hdma_i2c2_tx;
 
 LTDC_HandleTypeDef hltdc;
 
@@ -208,6 +211,8 @@ static void main_init_task(void *pvParameters)
   {
       LOG("GT9147 init error!!!\r\n");
   }
+
+  thermal_app_start();
 
   lvgl_start();
 
@@ -434,7 +439,7 @@ static void MX_I2C2_Init(void)
 
   /* USER CODE END I2C2_Init 1 */
   hi2c2.Instance = I2C2;
-  hi2c2.Init.Timing = 0x20404768;
+  hi2c2.Init.Timing = 0x12102021;   /* 400 kHz from PCLK1 = 54 MHz */
   hi2c2.Init.OwnAddress1 = 0;
   hi2c2.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
   hi2c2.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;

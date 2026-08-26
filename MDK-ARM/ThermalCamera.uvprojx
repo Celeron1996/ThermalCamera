@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32F767xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32F7xx_HAL_Driver/Inc;../Drivers/STM32F7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F7xx/Include;../Drivers/CMSIS/Include;../lvgl;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM7/r0p1;../FATFS/Target;../FATFS/App;../Middlewares/Third_Party/FatFs/src</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32F7xx_HAL_Driver/Inc;../Drivers/STM32F7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F7xx/Include;../Drivers/CMSIS/Include;../lvgl;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM7/r0p1;../FATFS/Target;../FATFS/App;../Middlewares/Third_Party/FatFs/src;../example/mlx90640-library-master/headers</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -535,6 +535,46 @@
                   </Cads>
                 </FileArmAds>
               </FileOption>
+            </File>
+            <File>
+              <FileName>mlx90640_i2c.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/mlx90640_i2c.c</FilePath>
+            </File>
+            <File>
+              <FileName>mlx90640_sensor.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/mlx90640_sensor.c</FilePath>
+            </File>
+            <File>
+              <FileName>MLX90640_API.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../example/mlx90640-library-master/functions/MLX90640_API.c</FilePath>
+            </File>
+            <File>
+              <FileName>thermal_types.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/thermal_types.c</FilePath>
+            </File>
+            <File>
+              <FileName>thermal_processing.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/thermal_processing.c</FilePath>
+            </File>
+            <File>
+              <FileName>thermal_bmp.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/thermal_bmp.c</FilePath>
+            </File>
+            <File>
+              <FileName>thermal_app.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/thermal_app.c</FilePath>
+            </File>
+            <File>
+              <FileName>thermal_ui.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/thermal_ui.c</FilePath>
             </File>
           </Files>
         </Group>

@@ -3,6 +3,7 @@
 //#include "lv_port_fs_template.h"
 //#include "lv_port_indev_template.h"
 #include "log.h"
+#include "thermal_ui.h"
 
 
 void task_lvgl(void *pvParameters)
@@ -30,6 +31,8 @@ void lvgl_start(void)
 	//lv_port_fs_init();
 
 	lv_tick_set_cb(xTaskGetTickCount);
+
+	thermal_ui_create();
 
 	BaseType_t xReturned;
 	TaskHandle_t xHandle = NULL;

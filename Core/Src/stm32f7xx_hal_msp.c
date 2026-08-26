@@ -27,6 +27,12 @@ extern DMA_HandleTypeDef hdma_sdmmc1_rx;
 
 extern DMA_HandleTypeDef hdma_sdmmc1_tx;
 
+extern DMA_HandleTypeDef hdma_sai1_a;
+
+extern DMA_HandleTypeDef hdma_i2c2_rx;
+
+extern DMA_HandleTypeDef hdma_i2c2_tx;
+
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN TD */
 
@@ -173,6 +179,63 @@ void HAL_I2C_MspInit(I2C_HandleTypeDef* hi2c)
     /* Peripheral clock enable */
     __HAL_RCC_I2C2_CLK_ENABLE();
     /* USER CODE BEGIN I2C2_MspInit 1 */
+
+    /* I2C2 DMA transfer configuration (MLX90640 thermal sensor).
+       DMA1_Stream3 -> I2C2_RX (channel 7), DMA1_Stream7 -> I2C2_TX (channel 7). */
+    __HAL_RCC_DMA1_CLK_ENABLE();
+
+    /* I2C2_RX */
+    hdma_i2c2_rx.Instance                 = DMA1_Stream3;
+    hdma_i2c2_rx.Init.Channel             = DMA_CHANNEL_7;
+    hdma_i2c2_rx.Init.Direction           = DMA_PERIPH_TO_MEMORY;
+    hdma_i2c2_rx.Init.PeriphInc           = DMA_PINC_DISABLE;
+    hdma_i2c2_rx.Init.MemInc              = DMA_MINC_ENABLE;
+    hdma_i2c2_rx.Init.PeriphDataAlignment = DMA_PDATAALIGN_BYTE;
+    hdma_i2c2_rx.Init.MemDataAlignment    = DMA_MDATAALIGN_BYTE;
+    hdma_i2c2_rx.Init.Mode                = DMA_NORMAL;
+    hdma_i2c2_rx.Init.Priority            = DMA_PRIORITY_HIGH;
+    hdma_i2c2_rx.Init.FIFOMode            = DMA_FIFOMODE_DISABLE;
+    hdma_i2c2_rx.Init.FIFOThreshold       = DMA_FIFO_THRESHOLD_FULL;
+    hdma_i2c2_rx.Init.MemBurst            = DMA_MBURST_SINGLE;
+    hdma_i2c2_rx.Init.PeriphBurst         = DMA_PBURST_SINGLE;
+    if (HAL_DMA_Init(&hdma_i2c2_rx) != HAL_OK)
+    {
+      Error_Handler();
+    }
+    __HAL_LINKDMA(hi2c, hdmarx, hdma_i2c2_rx);
+
+    /* I2C2_TX */
+    hdma_i2c2_tx.Instance                 = DMA1_Stream7;
+    hdma_i2c2_tx.Init.Channel             = DMA_CHANNEL_7;
+    hdma_i2c2_tx.Init.Direction           = DMA_MEMORY_TO_PERIPH;
+    hdma_i2c2_tx.Init.PeriphInc           = DMA_PINC_DISABLE;
+    hdma_i2c2_tx.Init.MemInc              = DMA_MINC_ENABLE;
+    hdma_i2c2_tx.Init.PeriphDataAlignment = DMA_PDATAALIGN_BYTE;
+    hdma_i2c2_tx.Init.MemDataAlignment    = DMA_MDATAALIGN_BYTE;
+    hdma_i2c2_tx.Init.Mode                = DMA_NORMAL;
+    hdma_i2c2_tx.Init.Priority            = DMA_PRIORITY_HIGH;
+    hdma_i2c2_tx.Init.FIFOMode            = DMA_FIFOMODE_DISABLE;
+    hdma_i2c2_tx.Init.FIFOThreshold       = DMA_FIFO_THRESHOLD_FULL;
+    hdma_i2c2_tx.Init.MemBurst            = DMA_MBURST_SINGLE;
+    hdma_i2c2_tx.Init.PeriphBurst         = DMA_PBURST_SINGLE;
+    if (HAL_DMA_Init(&hdma_i2c2_tx) != HAL_OK)
+    {
+      Error_Handler();
+    }
+    __HAL_LINKDMA(hi2c, hdmatx, hdma_i2c2_tx);
+
+    /* I2C2 DMA interrupt configuration */
+    HAL_NVIC_SetPriority(DMA1_Stream3_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(DMA1_Stream3_IRQn);
+    HAL_NVIC_SetPriority(DMA1_Stream7_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(DMA1_Stream7_IRQn);
+
+    /* I2C2 event/error interrupt configuration (used by the HAL for the STOP
+       and NACK handling that finishes a DMA transfer). */
+    HAL_NVIC_SetPriority(I2C2_EV_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(I2C2_EV_IRQn);
+    HAL_NVIC_SetPriority(I2C2_ER_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(I2C2_ER_IRQn);
 
     /* USER CODE END I2C2_MspInit 1 */
 
