@@ -17,10 +17,10 @@ far-infrared thermal sensor.
   sensor refresh rate, emissivity and the temperature overlay toggle.
 - **Save to BMP** – the current frame is written as a 24‑bit `.bmp` onto the
   SD card (FatFs) by a single button.
-- **Optimised I2C2** – the MLX90640 is read over the hardware I2C2 (the former
+- **Optimised I2C2 + DMA** – the MLX90640 is read over the hardware I2C2 (the former
   WM8978 port, PH4/PH5) at **400 kHz** using **DMA** (DMA1_Stream3 RX /
-  DMA1_Stream7 TX), so large frame reads run in the background with minimal CPU
-  load.
+  DMA1_Stream7 TX, channel 7), so large frame reads run in the background with
+  minimal CPU load.
 
 ## Hardware Requirements
 
@@ -37,6 +37,7 @@ far-infrared thermal sensor.
 | SD Card | microSD, SDMMC1 4‑bit, DMA2 |
 
 > Board documentation and resources (中文资料): <http://www.openedv.com/docs/old-products/Old%20information/zdyz_stm32f767_apollo.html>
+
 ### Pin Mapping
 
 | Pin | Signal | Function |
@@ -47,12 +48,8 @@ far-infrared thermal sensor.
 | PC6 | GPIO_Input | SD card detect (pull‑down) |
 | PC8–PC12 | SDMMC1_D0–D3/CK | SD card data bus + clock |
 | PD2 | SDMMC1_CMD | SD card command |
-| PE2 | SAI1_MCLK_A | Audio master clock |
-| PE4 | SAI1_FS_A | Audio frame sync (L/R clock) |
-| PE5 | SAI1_SCK_A | Audio bit clock |
-| PE6 | SAI1_SD_A | Audio serial data |
-| PH4 | I2C2_SCL | WM8978 control (I²C, AF4) |
-| PH5 | I2C2_SDA | WM8978 control (I²C, AF4) |
+| PH4 | I2C2_SCL | MLX90640 (I²C, AF4) – former WM8978 port |
+| PH5 | I2C2_SDA | MLX90640 (I²C, AF4) – former WM8978 port |
 | PH6 | CT_IIC_SCL | GT9147 touch (bit‑bang) |
 | PH7 | GPIO_Input | GT9147 interrupt |
 | PI3 | CT_IIC_SDA | GT9147 touch (bit‑bang) |
@@ -76,7 +73,6 @@ far-infrared thermal sensor.
 | PCLK2 (APB2) | SYSCLK ÷ 2 | 108 MHz (timers: 216 MHz) |
 | PLLQ | HSE ÷ 25 × 432 ÷ 9 | 48 MHz (USB OTG / SDMMC) |
 | PLLSAIR | HSE ÷ 25 × 288 ÷ 3 ÷ 8 | 12 MHz (LTDC pixel clock) |
-| PLLI2SR | HSE ÷ 25 × 200 ÷ 10 | 20 MHz (SAI1 audio clock) |
 
 - Flash: 7 wait‑states, ART Accelerator enabled, Prefetch enabled
 - OverDrive: enabled (PWR_SCALE1)
@@ -91,7 +87,8 @@ far-infrared thermal sensor.
 | **FreeRTOS** | 10.2.1 | CMSIS‑RTOS V2 wrapper, heap_5 |
 | **LVGL** | 9.6.0‑dev | RGB565, DMA2D, FreeRTOS port |
 | **FatFs** | R0.12c | LFN, re‑entrant, 1 volume |
-| **Keil MDK** | 5.32 | ARM Compiler 6 (or 5) |
+| **Melexis MLX90640 library** | 2017 | Vendored under `example/mlx90640-library-master` |
+| **Keil MDK** | 5.32 | ARM Compiler 5 (or 6) |
 | **STM32CubeMX** | 6.15.0 | IOC configuration |
 
 ## Build Instructions
@@ -100,7 +97,7 @@ This project uses **Keil MDK‑ARM** as the primary build system.
 
 1. Install **Keil MDK‑ARM v5.32** (or later).
 2. Install **STM32Cube FW_F7 V1.17.4** for the device support pack.
-3. Open `MDK-ARM/music.uvprojx` in Keil µVision.
+3. Open `MDK-ARM/ThermalCamera.uvprojx` in Keil µVision.
 4. Select the target configuration (Debug / Release).
 5. Build the project (F7) or download to target (F8).
 
@@ -115,6 +112,7 @@ This project uses **Keil MDK‑ARM** as the primary build system.
 | SDRAM | 0xC0000000–0xC1FFFFFF | 32 MB | External SDRAM (W9825G6KH) |
 | LCD framebuffer | 0xC0000000 | ~261 KB | 480 × 272 × 2 (RGB565) |
 | LVGL draw buffer | 0xC0000000 + framebuffer | configurable | DMA2D‑accelerated rendering |
+| Thermal render buffer / params | FreeRTOS heap (SDRAM) | ~270 KB | thermal UI + MLX90640 calibration data |
 | FreeRTOS heap | 0xC1E00000 | 30 MB | heap_5 region |
 | ITCM RAM | 0x00000000 | 16 KB | Critical code / ISR |
 | DTCM RAM | 0x20000000 | 128 KB | Stack, RTOS objects |
@@ -124,56 +122,54 @@ This project uses **Keil MDK‑ARM** as the primary build system.
 ## Project Structure
 
 ```
-music/
+ThermalCamera/
 ├── Core/                          # Application code
 │   ├── Inc/                       # Header files
 │   │   ├── main.h                 # Common defines, LCD_BL pin
 │   │   ├── stm32f7xx_hal_conf.h   # HAL module configuration
 │   │   ├── stm32f7xx_it.h         # Interrupt handler declarations
 │   │   ├── FreeRTOSConfig.h       # FreeRTOS kernel configuration
-│   │   ├── wm8978.h               # WM8978 register map and driver API
+│   │   ├── mlx90640_i2c.h         # MLX90640 low-level I2C glue (I2C2 + DMA)
+│   │   ├── mlx90640_sensor.h      # MLX90640 high-level sensor driver
+│   │   ├── thermal_types.h        # Shared types/settings/frame structs
+│   │   ├── thermal_processing.h   # Colormap + bilinear interpolation
+│   │   ├── thermal_bmp.h          # 24-bit BMP encoder (FatFs)
+│   │   ├── thermal_app.h          # App controller + sampling task API
+│   │   ├── thermal_ui.h           # LVGL UI (live view + settings)
 │   │   ├── gt9147.h               # GT9147 touch controller driver
-│   │   ├── myiic.h                # (Legacy) software I2C on PH4/PH5
 │   │   ├── ctiic.h                # Software I2C on PH6/PI3 (touch)
-│   │   ├── lcd.h                  # LCD framebuffer buffer definitions
-│   │   ├── sdram.h                # SDRAM memory map constants
+│   │   ├── lcd.h / sdram.h        # LCD framebuffer + SDRAM map
 │   │   ├── log.h                  # UART1 log with FreeRTOS queue
-│   │   ├── bsp_lvgl_os_port.h     # LVGL OS port (lvgl_start)
-│   │   ├── audio_test.h           # Audio test entry point
-│   │   └── test_audio_1s.h        # 1 kHz sine wave PCM data
+│   │   └── bsp_lvgl_os_port.h     # LVGL OS port (lvgl_start)
 │   └── Src/                       # Source files
 │       ├── main.c                 # Entry point, MX init, task creation
 │       ├── freertos.c             # FreeRTOS CMSIS‑RTOS V2 glue
-│       ├── stm32f7xx_it.c         # Interrupt handlers
-│       ├── stm32f7xx_hal_msp.c    # HAL MSP init/deinit (GPIO, DMA, NVIC)
+│       ├── stm32f7xx_it.c         # Interrupt handlers (incl. I2C2 DMA)
+│       ├── stm32f7xx_hal_msp.c    # HAL MSP init (GPIO, DMA, NVIC)
 │       ├── stm32f7xx_hal_timebase_tim.c  # HAL timebase with TIM14
 │       ├── system_stm32f7xx.c     # CMSIS system clock setup
-│       ├── wm8978.c               # WM8978 driver (I2C2 via HAL)
+│       ├── mlx90640_i2c.c         # MLX90640 low-level I2C glue (I2C2 + DMA)
+│       ├── mlx90640_sensor.c      # MLX90640 high-level sensor driver
+│       ├── thermal_types.c        # Refresh-rate table helpers
+│       ├── thermal_processing.c   # Colormap + bilinear interpolation
+│       ├── thermal_bmp.c          # 24-bit BMP encoder (FatFs)
+│       ├── thermal_app.c          # App controller + FreeRTOS sampling task
+│       ├── thermal_ui.c           # LVGL UI (live view + settings + save)
 │       ├── gt9147.c               # GT9147 touch driver
-│       ├── myiic.c                # (Legacy) software I2C
 │       ├── ctiic.c                # Software I2C for GT9147
 │       ├── lcd.c                  # LCD screen saver / fill
 │       ├── log.c                  # UART1 log task
-│       ├── audio_test.c           # Audio test: 1 kHz sine loop
 │       └── bsp_lvgl_os_port.c     # LVGL FreeRTOS task
+├── example/
+│   └── mlx90640-library-master/   # Official Melexis MLX90640 API (vendored)
+├── docs/                          # Reference datasheets + application notes
 ├── Drivers/                       # CMSIS + STM32F7 HAL
-│   ├── CMSIS/
-│   └── STM32F7xx_HAL_Driver/
-├── FATFS/                         # FatFs file system
-│   ├── App/
-│   └── Target/
-├── Middlewares/
-│   └── Third_Party/
-│       ├── FreeRTOS/              # FreeRTOS kernel v10.2.1
-│       └── FatFs/                 # FatFs R0.12c
+├── FATFS/                         # FatFs file system (App + Target)
+├── Middlewares/Third_Party/       # FreeRTOS v10.2.1 + FatFs R0.12c
 ├── lvgl/                          # LVGL v9.6.0-dev library
-├── MDK-ARM/                       # Keil MDK project files
-│   ├── music.uvprojx              # Project file (open with µVision)
-│   ├── music.uvoptx               # Option settings
-│   └── startup_stm32f767xx.s      # CMSIS startup script
+├── MDK-ARM/                       # Keil MDK project (ThermalCamera.uvprojx)
 ├── lv_conf.h                      # LVGL configuration
-├── music.ioc                      # STM32CubeMX project
-└── .mxproject                     # CubeMX metadata
+└── README.md
 ```
 
 ## Usage
@@ -198,25 +194,28 @@ to drive the WM8978 codec.
 - **Hardware I2C2 + DMA for the MLX90640** – The original code drove the (now unused)
   WM8978 on I2C2 at ~80 kHz by byte‑polling. The MLX90640 instead runs on the same
   I2C2 at **400 kHz** (timing `0x12102021` from PCLK1 = 54 MHz) and uses **DMA**
-  (`DMA1_Stream3`/`DMA1_Stream7`, channel 7) so an entire 768‑pixel frame is clocked
-  in with almost no CPU involvement, boosting the effective frame rate.
+  (`DMA1_Stream3` RX / `DMA1_Stream7` TX, channel 7) so an entire 768‑pixel frame is
+  clocked in with almost no CPU involvement, boosting the effective frame rate.
 - **FreeRTOS sampling task** – A dedicated task reads the sensor (blocking on DMA
   completion), combines the two interleaved sub‑frames into a full 32×24 temperature
   matrix, applies bad‑pixel correction and publishes it to a mutex‑protected snapshot.
 - **LVGL‑thread rendering** – All LVGL drawing (colour mapping + bilinear upscale) is
-  done by an LVGL timer in the single LVGL task, which avoids tearing and keeps the
-  sensor I/O completely decoupled from the UI.
+  done by an LVGL timer running inside the single LVGL task, which avoids tearing and
+  keeps the sensor I/O completely decoupled from the UI.
 - **SDRAM buffers** – The rendered frame buffer and the MLX90640 parameter tables live
   in the external SDRAM (via the FreeRTOS heap_5), leaving the tighter internal RAM
   for the RTOS and LVGL objects.
 
 ## License
 
-Distributed under the terms of the **STM32Cube HAL license** and **MIT license** (FreeRTOS, LVGL, FatFs). See respective source headers for details.
+Distributed under the terms of the **STM32Cube HAL license**, **MIT license**
+(FreeRTOS, LVGL, FatFs) and **Apache-2.0** (Melexis MLX90640 library). See respective
+source headers for details.
 
 ## Acknowledgements
 
 - [STMicroelectronics](https://www.st.com) – STM32Cube HAL, CubeMX
+- [Melexis](https://www.melexis.com) – MLX90640 far‑infrared thermal sensor
 - [LVGL](https://lvgl.io) – Embedded GUI library
 - [FreeRTOS](https://www.freertos.org) – Real‑time operating system
 - [FatFs](http://elm-chan.org/fsw/ff/) – FAT file system module
